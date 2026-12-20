@@ -13,7 +13,7 @@ metadata:
     app: mkeys
   namespace: mkeys
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: mkeys
