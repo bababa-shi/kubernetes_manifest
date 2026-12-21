@@ -22,7 +22,7 @@ spec:
       serviceAccountName: disc2st2-sa
       containers:
         - name: discord2st2
-          image: docker.io/bababa2547/discord2st2:latest
+          image: docker.io/bababa2547/disc2st2:latest
           imagePullPolicy: Always
           ports:
             - name: http
