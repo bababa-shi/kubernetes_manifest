@@ -21,12 +21,7 @@ spec:
       labels:
         app: ansible
       annotations:
-        kube-vip.io/egress: "true"
-        kube-vip.io/egress-internal: "true"
-        kube-vip.io/loadbalancerIPs: 172.31.10.251
-        kube-vip.io/egress-allowed-networks: 172.31.100.0/24
-        kube-vip.io/egress-destination-ports: tcp:22
-        
+        # kube-vip egressのannotationは ansible/service.yaml のService側で定義する
         vault.hashicorp.com/agent-inject: "true"
         vault.hashicorp.com/role: "ansible"
         vault.hashicorp.com/agent-inject-secret-vault_password: "kv/data/ansible"

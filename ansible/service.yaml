@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ansible-egress
+  namespace: ansible
+  annotations:
+    # kube-vip egress設定（PodのannotationではなくServiceのannotationに付けること）
+    kube-vip.io/egress: "true"
+    kube-vip.io/egress-internal: "true"
+    # SNAT後の送信元IP（10/24の固定IP）
+    kube-vip.io/loadbalancerIPs: "172.31.10.251"
+    # 宛先ポートTCP/22（SSH）のみをSNAT対象にする
+    # ※egress-internal指定時はegress-allowed-networksが無視されるため付けないこと
+    kube-vip.io/egress-destination-ports: "tcp:22"
+    # 172.31.10.251を含むサブネット（172.31.10.0/24）を持つノードNICへVIPをバインド
+    kube-vip.io/serviceInterface: "auto"
+spec:
+  type: LoadBalancer
+  # CiliumのLB IPAM・L2 Announcementの対象外にするためkube-vipのクラスを明示（作成後は変更不可）
+  loadBalancerClass: kube-vip.io/kube-vip-class
+  # Podが存在するノードだけをリーダー（VIP保持・SNAT実行ノード）にする
+  externalTrafficPolicy: Local
+  # 外向きSNAT専用のためNodePortは割り当てない
+  allocateLoadBalancerNodePorts: false
+  selector:
+    app: ansible
+  ports:
+    - name: ssh
+      protocol: TCP
+      port: 22
+      targetPort: 22
