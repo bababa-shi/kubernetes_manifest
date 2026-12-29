@@ -51,16 +51,13 @@ spec:
         app: ansible-egress-labeler
     spec:
       serviceAccountName: ansible-egress-labeler
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 1000
       containers:
       - name: labeler
-        image: alpine:3.21
+        # kubectl同梱イメージ（alpine + apk add は非rootだと失敗するため使わない）
+        image: bitnamilegacy/kubectl:1.33.4
         command: ["/bin/sh", "-c"]
         args:
         - |
-          apk add --no-cache kubectl
           LABEL_KEY=ansible-egress-vip
           LABEL_VAL=true
           POLICY=ansible-egress
