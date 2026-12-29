@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v2
+kind: CiliumEgressGatewayPolicy
+metadata:
+  name: ansible-egress
+spec:
+  selectors:
+    - podSelector:
+        matchLabels:
+          io.kubernetes.pod.namespace: ansible
+          app: ansible
+  destinationCIDRs:
+    - "172.31.100.0/24"
+  egressGateway:
+    # ホスト名固定ではなく、ansible Pod（＝kube-vipがVIP 172.31.10.251を載せるノード）
+    # に合わせて ansible/egress-labeler.yaml が動的に付与するラベルで選ぶ
+    nodeSelector:
+      matchLabels:
+        ansible-egress-vip: "true"
+    egressIP: "172.31.10.251"
