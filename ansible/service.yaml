@@ -3,18 +3,15 @@ kind: Service
 metadata:
   name: ansible-egress
   namespace: ansible
-  annotations:
-    # kube-vip: VIPホルダーとしてのみ使用（SNATはCilium Egress Gatewayで行う）
-    # SNAT後の送信元IP（10/24の固定IP）
-    kube-vip.io/loadbalancerIPs: "172.31.10.251"
-    # 172.31.10.251を含むサブネット（172.31.10.0/24）を持つノードNICへVIPをバインド
-    kube-vip.io/serviceInterface: "auto"
+  # Cilium LB IPAM/L2 Announcement でVIP(172.31.10.251)を割り当てる。
+  # SNAT(送信元固定)自体は cilium/ansible-egress-policy.yaml の CiliumEgressGatewayPolicy で行う。
+  # bind9/jenkins と同様に Cilium 管理の LoadBalancer Service として扱う。
 spec:
   type: LoadBalancer
-  # CiliumのLB IPAM・L2 Announcementの対象外にするためkube-vipのクラスを明示（作成後は変更不可）
-  loadBalancerClass: kube-vip.io/kube-vip-class
-  # Podが存在するノードにVIPを寄せる（egress-labelerが同じノードへansible-egress-vip=trueを付与し、
-  # Cilium EgressGatewayPolicyのegressGateway.nodeSelectorと揃える）
+  loadBalancerIP: 172.31.10.251
+  # Podが存在するノードにVIPを寄せる（externalTrafficPolicy: Local）
+  # egress-labeler が VIP を実際に持つノードへ ansible-egress-vip=true を付与し、
+  # Cilium EgressGatewayPolicy の nodeSelector と揃える。
   externalTrafficPolicy: Local
   # 外向きSNAT専用のためNodePortは割り当てない
   allocateLoadBalancerNodePorts: false

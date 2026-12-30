@@ -19,9 +19,6 @@ rules:
   - apiGroups: ["cilium.io"]
     resources: ["ciliumegressgatewaypolicies"]
     verbs: ["get", "patch", "update"]
-  - apiGroups: ["cilium.io"]
-    resources: ["ciliumnodes"]
-    verbs: ["get", "list", "watch"]
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -39,12 +36,11 @@ subjects:
 
 ---
 apiVersion: apps/v1
-kind: Deployment
+kind: DaemonSet
 metadata:
   name: ansible-egress-labeler
   namespace: ansible
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: ansible-egress-labeler
@@ -54,10 +50,18 @@ spec:
         app: ansible-egress-labeler
     spec:
       serviceAccountName: ansible-egress-labeler
+      hostNetwork: true
+      tolerations:
+        - operator: Exists
       containers:
       - name: labeler
         # kubectl同梱イメージ（alpine + apk add は非rootだと失敗するため使わない）
         image: bitnamilegacy/kubectl:1.33.4
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
         command: ["/bin/sh", "-c"]
         args:
         - |
@@ -65,33 +69,29 @@ spec:
           LABEL_VAL=true
           POLICY=ansible-egress
           EGRESS_IP=172.31.10.251
+
+          has_local_vip() {
+            # /proc/net/fib_trie はworld-readableで、secondary /32 VIPも載る
+            grep -qw "$EGRESS_IP" /proc/net/fib_trie 2>/dev/null
+          }
+
           while true; do
             NODE=$(kubectl -n ansible get pod -l app=ansible \
               -o jsonpath='{.items[?(@.status.phase=="Running")].spec.nodeName}' | awk '{print $1}')
 
-            # Cilium自身がノードNIC上でVIPを認識しているかをゲートにする。
-            # VIP付与前にラベルを付けるとCiliumがEgress IP=0.0.0.0で設定を確定してしまう。
-            VIP_READY=no
-            if [ -n "$NODE" ]; then
-              if kubectl get ciliumnode "$NODE" -o jsonpath='{.spec.addresses[*].ip}' 2>/dev/null \
-                  | tr ' ' '\n' | grep -qx "$EGRESS_IP"; then
-                VIP_READY=yes
-              fi
-            fi
-
-            if [ "$VIP_READY" = yes ]; then
+            if [ "$NODE" = "$NODE_NAME" ] && has_local_vip; then
               for N in $(kubectl get nodes -l "$LABEL_KEY" -o jsonpath='{.items[*].metadata.name}'); do
-                [ "$N" = "$NODE" ] || kubectl label node "$N" "${LABEL_KEY}-" --overwrite
+                [ "$N" = "$NODE_NAME" ] || kubectl label node "$N" "${LABEL_KEY}-" --overwrite
               done
-              kubectl label node "$NODE" "${LABEL_KEY}=${LABEL_VAL}" --overwrite
-              # VIPが見えている状態で定期的に再同期し、0.0.0.0固定化が起きても自己回復させる
+              kubectl label node "$NODE_NAME" "${LABEL_KEY}=${LABEL_VAL}" --overwrite
+              # VIPがこのノードの実IFに付いたことを確認してからCiliumへ再同期を促す。
+              # VIP未配置のままgateway選択されると Egress IP=0.0.0.0 で固定化しうるため、
+              # 定期的にrefreshして自己回復させる。
               kubectl annotate ciliumegressgatewaypolicies.cilium.io "$POLICY" \
                 "egress-labeler/refresh=$(date +%s)" --overwrite >/dev/null 2>&1 || true
             else
-              # Pod未Running、またはCiliumがVIPをまだ認識していない間はgatewayノードを選ばせない
-              for N in $(kubectl get nodes -l "$LABEL_KEY" -o jsonpath='{.items[*].metadata.name}'); do
-                kubectl label node "$N" "${LABEL_KEY}-" --overwrite
-              done
+              # 自ノードが対象でない、またはVIP未付与なら自ノードのラベルを外す
+              kubectl label node "$NODE_NAME" "${LABEL_KEY}-" --overwrite >/dev/null 2>&1 || true
             fi
             sleep 10
           done
