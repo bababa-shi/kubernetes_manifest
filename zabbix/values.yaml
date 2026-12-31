@@ -204,7 +204,8 @@ zabbixServer:
     # -- externalTrafficPolicy describes how nodes distribute service traffic they receive on one of the Service's "externally-facing" addresses
     # (NodePorts, ExternalIPs, and LoadBalancer IPs). "Local" to preserve sender's IP address. Please note that this might not work on multi-node clusters,
     # depending on your network settings.
-    # externalTrafficPolicy: Local
+    # VIPをPodが載るノードに寄せ、egress-labelerがVIP検出→ノードラベル付与できるようにする（ansibleと同様）
+    externalTrafficPolicy: Local
     # -- externalIPs is a list of IP addresses for which nodes in the cluster will also accept traffic for this service.
     # These IPs are not managed by Kubernetes.
     externalIPs: []
