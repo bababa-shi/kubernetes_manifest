@@ -7,7 +7,7 @@ spec:
     - podSelector:
         matchLabels:
           io.kubernetes.pod.namespace: zabbix
-          app.kubernetes.io/component: zabbix-server
+          app.kubernetes.io/component: server
   destinationCIDRs:
     - "172.31.100.0/24"
   egressGateway:

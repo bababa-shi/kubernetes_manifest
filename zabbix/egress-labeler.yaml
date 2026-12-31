@@ -76,7 +76,7 @@ spec:
           }
 
           while true; do
-            NODE=$(kubectl -n zabbix get pod -l app.kubernetes.io/component=zabbix-server \
+            NODE=$(kubectl -n zabbix get pod -l app.kubernetes.io/component=server \
               -o jsonpath='{.items[?(@.status.phase=="Running")].spec.nodeName}' | awk '{print $1}')
 
             if [ "$NODE" = "$NODE_NAME" ] && has_local_vip; then
