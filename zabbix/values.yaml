@@ -223,7 +223,8 @@ zabbixServer:
     # with a matching class. Any default load balancer implementation (e.g. cloud providers) should ignore Services that set this field.
     # This field can only be set when creating or updating a Service to type 'LoadBalancer'. Once set, it can not be changed.
     # This field will be wiped when a service is updated to a non 'LoadBalancer' type.
-    loadBalancerClass: ""
+    # kube-vip がVIPをノードIFへ付与し、egress-labelerが検知できるようにする（Cilium L2はIFにVIPを載せない）
+    loadBalancerClass: "kube-vip.io/kube-vip-class"
     # -- Supports "ClientIP" and "None". Used to maintain session affinity. Enable client IP based session affinity.
     # Must be ClientIP or None. Defaults to None. More info:
     # https://kubernetes.io/docs/concepts/services-networking/service/#virtual-ips-and-service-proxies
@@ -233,7 +234,9 @@ zabbixServer:
     # -- NodePort port to allocate on each node (only if service.type = NodePort or Loadbalancer)
     nodePort: 31051
     # -- Annotations for the zabbix-server service
-    annotations: {}
+    annotations:
+      kube-vip.io/loadbalancerIPs: "172.31.10.51"
+      kube-vip.io/serviceInterface: "auto"
     # metallb.universe.tf/address-pool: production-public-ips
   # -- Extra environment variables. A list of additional environment variables. List can be extended with other environment variables listed here: https://github.com/zabbix/zabbix-docker/tree/7.0/Dockerfiles/server-pgsql/alpine#environment-variables. See example: https://github.com/zabbix-community/helm-zabbix/blob/main/charts/zabbix/docs/example/kind/values.yaml
   extraEnv: []
