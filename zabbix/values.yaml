@@ -290,7 +290,7 @@ postgresql:
   resources: {}
   persistence:
     # -- Whether to enable persistent storage for the postgres container or not
-    enabled: false
+    enabled: true
     # -- Existing persistent volume claim name to be used to store postgres data
     existingClaimName: false
     # -- Size of the PVC to be automatically generated
