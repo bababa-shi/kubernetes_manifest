@@ -71,7 +71,9 @@ st2:
   # Disabled if st2.existingAuthSecret is set
   #password: Ch@ngeMe
   # Name of existing ST2 Auth secret, disables creation of this secret
-  # existingAuthSecret: ""
+  # Secret is synced from Vault by kubernetes_manifest/stackstorm/secret.yaml (VSO).
+  # Expected keys: ST2_AUTH_USERNAME / ST2_AUTH_PASSWORD (also username/password aliases).
+  existingAuthSecret: "stackstorm-auth"
   # Name of existing ST2 datastore secret, disables creation of this secret
   # existingDatastoreSecret: ""
 
@@ -717,10 +719,14 @@ st2actionrunner:
   #  - hostnames:
   #      - bar
   #   ip: 8.8.8.8
-  env: {}
+  # StackStorm auth for postStartScript (st2 login). Values come from Vault-synced Secret.
+  env:
+    ST2_API_URL: "http://stackstorm-st2api.stackstorm.svc.cluster.local:9101"
+    ST2_AUTH_URL: "http://stackstorm-st2auth.stackstorm.svc.cluster.local:9100"
   # HTTP_PROXY: http://proxy:1234
   ## These named secrets (managed outside this chart) will be added to envFrom.
-  envFromSecrets: []
+  envFromSecrets:
+    - stackstorm-auth
   serviceAccount:
     attach: true
     # add Self
@@ -735,25 +741,49 @@ st2actionrunner:
   # add Self
   postStartScript: |
     #!/bin/bash
-    set -e
-    apt-get update && apt-get install -y git jq
-    
-    curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-    chmod +x kubectl
-    mv kubectl /usr/local/bin/
-    
+    set -euo pipefail
+
+    apt-get update && apt-get install -y --no-install-recommends git jq curl ca-certificates
+
+    curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    chmod +x /usr/local/bin/kubectl
+
     PACKS_DIR="/opt/stackstorm/packs/my-workflows"
     mkdir -p /opt/stackstorm/packs
-    
+
     if [ -d "$PACKS_DIR/.git" ]; then
       echo "Pulling latest workflows..."
-      cd "$PACKS_DIR" && git pull || true
+      git -C "$PACKS_DIR" pull --ff-only || (cd "$PACKS_DIR" && git pull)
     else
       echo "Cloning workflows from Repository..."
       git clone https://gitlab.newvia.net/bababa_grp/stackstorm_workflow.git "$PACKS_DIR"
     fi
-    
-    st2ctl reload --register-packs || true
+
+    # Wait for ST2 API/Auth to become reachable, then login and register pack content.
+    # Credentials are provided via env/envFromSecrets (Vault-synced Secret).
+    ST2_USERNAME="${ST2_USERNAME:-${ST2_AUTH_USERNAME:-st2admin}}"
+    ST2_PASSWORD="${ST2_PASSWORD:-${ST2_AUTH_PASSWORD:-}}"
+    export ST2_AUTH_URL="${ST2_AUTH_URL:-http://stackstorm-st2auth.stackstorm.svc.cluster.local:9100}"
+    export ST2_API_URL="${ST2_API_URL:-http://stackstorm-st2api.stackstorm.svc.cluster.local:9101}"
+
+    if [ -z "$ST2_PASSWORD" ]; then
+      echo "ERROR: ST2 password is not set (expected ST2_AUTH_PASSWORD/ST2_PASSWORD from stackstorm-auth secret)." >&2
+      exit 1
+    fi
+
+    echo "Waiting for ST2 API..."
+    for i in $(seq 1 60); do
+      if curl -fsS "${ST2_API_URL%/}/" >/dev/null 2>&1; then
+        break
+      fi
+      sleep 5
+    done
+
+    echo "Logging in to StackStorm..."
+    st2 login "$ST2_USERNAME" --password "$ST2_PASSWORD" -w
+
+    echo "Registering StackStorm content..."
+    st2ctl reload --register-all
 
   # mount extra volumes on the st2actionrunner pods (primarily useful for k8s-provisioned secrets)
   ## Note that Helm templating is supported in 'mount' and 'volume'
