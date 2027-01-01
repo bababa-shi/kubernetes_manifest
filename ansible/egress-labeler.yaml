@@ -68,7 +68,7 @@ spec:
           LABEL_KEY=ansible-egress-vip
           LABEL_VAL=true
           POLICY=ansible-egress
-          EGRESS_IP=172.31.10.251
+          EGRESS_IP=172.31.10.52
 
           has_local_vip() {
             # /proc/net/fib_trie はworld-readableで、secondary /32 VIPも載る

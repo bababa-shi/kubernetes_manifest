@@ -11,9 +11,9 @@ spec:
   destinationCIDRs:
     - "172.31.100.0/24"
   egressGateway:
-    # ホスト名固定ではなく、zabbix-server Pod（＝VIP 172.31.10.231を載せるノード）
+    # ホスト名固定ではなく、zabbix-server Pod（＝VIP 172.31.10.51を載せるノード）
     # に合わせて zabbix/egress-labeler.yaml が動的に付与するラベルで選ぶ
     nodeSelector:
       matchLabels:
         zabbix-egress-vip: "true"
-    egressIP: "172.31.10.231"
+    egressIP: "172.31.10.51"

@@ -68,7 +68,7 @@ spec:
           LABEL_KEY=zabbix-egress-vip
           LABEL_VAL=true
           POLICY=zabbix-egress
-          EGRESS_IP=172.31.10.231
+          EGRESS_IP=172.31.10.51
 
           has_local_vip() {
             # /proc/net/fib_trie はworld-readableで、secondary /32 VIPも載る

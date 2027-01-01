@@ -1,8 +1,8 @@
 apiVersion: "cilium.io/v2alpha1"
 kind: CiliumLoadBalancerIPPool
 metadata:
-  name: pool
+  name: pool-new
 spec:
   blocks:
-  - start: "172.31.10.230"
-    stop:  "172.31.10.245"
+  - start: "172.31.10.50"
+    stop:  "172.31.10.79"

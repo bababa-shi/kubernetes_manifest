@@ -23,7 +23,7 @@ spec:
     targetPort: 53
     name: bind9
   type: LoadBalancer
-  loadBalancerIP: 172.31.10.232
+  loadBalancerIP: 172.31.10.53
 ---
 apiVersion: apps/v1
 kind: Deployment

@@ -3,12 +3,12 @@ kind: Service
 metadata:
   name: ansible-egress
   namespace: ansible
-  # Cilium LB IPAM/L2 Announcement でVIP(172.31.10.251)を割り当てる。
+  # Cilium LB IPAM/L2 Announcement でVIP(172.31.10.52)を割り当てる。
   # SNAT(送信元固定)自体は cilium/ansible-egress-policy.yaml の CiliumEgressGatewayPolicy で行う。
   # bind9/jenkins と同様に Cilium 管理の LoadBalancer Service として扱う。
 spec:
   type: LoadBalancer
-  loadBalancerIP: 172.31.10.251
+  loadBalancerIP: 172.31.10.52
   # Podが存在するノードにVIPを寄せる（externalTrafficPolicy: Local）
   # egress-labeler が VIP を実際に持つノードへ ansible-egress-vip=true を付与し、
   # Cilium EgressGatewayPolicy の nodeSelector と揃える。
