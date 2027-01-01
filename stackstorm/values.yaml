@@ -761,13 +761,13 @@ st2actionrunner:
 
     # Wait for ST2 API/Auth to become reachable, then login and register pack content.
     # Credentials are provided via env/envFromSecrets (Vault-synced Secret).
-    ST2_USERNAME="${ST2_USERNAME:-${ST2_AUTH_USERNAME:-st2admin}}"
-    ST2_PASSWORD="${ST2_PASSWORD:-${ST2_AUTH_PASSWORD:-}}"
+    ST2_USERNAME="${ST2_USERNAME:-${ST2_AUTH_USERNAME:-${username:-st2admin}}}"
+    ST2_PASSWORD="${ST2_PASSWORD:-${ST2_AUTH_PASSWORD:-${password:-}}}"
     export ST2_AUTH_URL="${ST2_AUTH_URL:-http://stackstorm-st2auth.stackstorm.svc.cluster.local:9100}"
     export ST2_API_URL="${ST2_API_URL:-http://stackstorm-st2api.stackstorm.svc.cluster.local:9101}"
 
     if [ -z "$ST2_PASSWORD" ]; then
-      echo "ERROR: ST2 password is not set (expected ST2_AUTH_PASSWORD/ST2_PASSWORD from stackstorm-auth secret)." >&2
+      echo "ERROR: ST2 password is not set (expected ST2_AUTH_PASSWORD/password in stackstorm-auth secret)." >&2
       exit 1
     fi
 
