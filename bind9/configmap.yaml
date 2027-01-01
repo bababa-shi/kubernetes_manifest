@@ -17,13 +17,17 @@ data:
       type master;
       file "/etc/bind/db.20.31.172";
     };
+    zone "100.31.172.in-addr.arpa" in{
+      type master;
+      file "/etc/bind/db.100.31.172";
+    };
 
   named.conf.options: |-
     options{
       directory "/var/cache/bind";
-      allow-query{ 127.0.0.1; 10.0.0.0/8; 172.31.10.0/24; 172.31.20.0/24; };
-      allow-recursion { 127.0.0.1; 10.0.0.0/8; 172.31.10.0/24; 172.31.20.0/24; };
-      allow-query-cache { 127.0.0.1; 10.0.0.0/8; 172.31.10.0/24; 172.31.20.0/24;};
+      allow-query{ 127.0.0.1; 10.0.0.0/8; 172.31.10.0/24; 172.31.20.0/24; 172.31.100.0/24;};
+      allow-recursion { 127.0.0.1; 10.0.0.0/8; 172.31.10.0/24; 172.31.20.0/24; 172.31.100.0/24;};
+      allow-query-cache { 127.0.0.1; 10.0.0.0/8; 172.31.10.0/24; 172.31.20.0/24; 172.31.100.0/24;};
 
       forwarders {
         8.8.8.8;
@@ -56,13 +60,12 @@ data:
     kube-2 IN  A   172.31.10.16
     kube-3 IN  A   172.31.10.17
     vault   IN  A   172.31.10.60
-    ansible-egress  IN  A 172.31.10.52
+    ansible  IN  A 172.31.10.52
     gitlab  IN  A   172.31.20.70
+    l3sw-1  IN  A   172.31.100.1
+    nas  IN  A   172.31.100.9
+    manage IN  A   172.31.100.100
     proxmox IN  A   172.31.100.101
-    l3sw-1  IN  A   172.31.10.1
-    l3sw-1  IN  A   172.31.20.1
-    gw      IN  A   172.31.10.254
-    gw      IN  A   172.31.20.254
 
   db.10.31.172: |-
     ;
@@ -77,14 +80,12 @@ data:
                   604800    ; Negative Cache TTL
     )
     @   IN  NS    ns.local.newvia.net.
-    1   IN  PTR   l3sw.local.newvia.net.
-    15  IN  PTR   kube-2.local.newvia.net.
-    16  IN  PTR   kube.local.newvia.net.
+    15  IN  PTR   kube.local.newvia.net.
+    16  IN  PTR   kube-2.local.newvia.net.
     17  IN  PTR   kube-3.local.newvia.net.
-    52  IN  PTR   ansible-egress.local.newvia.net.
+    52  IN  PTR   ansible.local.newvia.net.
     53  IN  PTR   ns.local.newvia.net.
     60  IN  PTR   vault.local.newvia.net.
-    254 IN  PTR   gw.local.newvia.net.
 
   db.20.31.172: |-
     ;
@@ -99,7 +100,22 @@ data:
                   604800    ; Negative Cache TTL
     )
     @   IN  NS    ns.local.newvia.net.
-    1   IN  PTR   l3sw.local.newvia.net.
     70  IN  PTR   gitlab.local.newvia.net.
+
+  db.100.31.172: |-
+    ;
+    ; BIND data file for 172.31.100
+    ;
+    $TTL 604800
+    @   IN  SOA   local.newvia.net. root.local.newvia.net.(
+                  2027010101  ; Serial
+                  604800    ; Refresh
+                  86400     ; Retry
+                  2419200   ; Expire
+                  604800    ; Negative Cache TTL
+    )
+    @   IN  NS    ns.local.newvia.net.
+    1   IN  PTR   l3sw-1.local.newvia.net.
+    9   IN  PTR   nas.local.newvia.net.
+    100 IN  PTR   manage.local.newvia.net.
     101 IN  PTR   proxmox.local.newvia.net.
-    254 IN  PTR   gw.local.newvia.net.

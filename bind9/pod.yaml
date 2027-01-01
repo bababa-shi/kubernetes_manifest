@@ -67,6 +67,9 @@ spec:
         - name: config-dir
           mountPath: /etc/bind/db.20.31.172
           subPath: db.20.31.172
+        - name: config-dir
+          mountPath: /etc/bind/db.100.31.172
+          subPath: db.100.31.172
         workingDir: /etc/bind
       volumes:
       - name: config-dir
