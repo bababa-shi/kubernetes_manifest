@@ -729,8 +729,8 @@ st2actionrunner:
     - stackstorm-auth
   serviceAccount:
     attach: true
-    # add Self
-    name: stackstorm
+    # Reuse the chart-created ServiceAccount (matches VaultAuth binding).
+    name: stackstorm-ha
   # override the default .podSecurityContext or .securityContext here
   podSecurityContext: {}
   securityContext: {} # also applies to init or jobs containers that copy/modify files

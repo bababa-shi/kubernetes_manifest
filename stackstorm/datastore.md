@@ -17,7 +17,7 @@ st2 key load cred.yaml
 vault kv put kv/stackstorm username='st2admin' password='<ST2_PASSWORD>'
 ```
 
-2. Vault policy / Kubernetes auth role を作成（SAは既存 `stackstorm` を流用）
+2. Vault policy / Kubernetes auth role を作成（SAは既存 chart SA `stackstorm-ha` を流用）
 ```hcl
 # stackstorm-policy.hcl
 path "kv/data/stackstorm" {
@@ -29,7 +29,7 @@ path "kv/data/stackstorm" {
 vault policy write stackstorm stackstorm-policy.hcl
 
 vault write auth/kubernetes/role/stackstorm \
-  bound_service_account_names=stackstorm \
+  bound_service_account_names=stackstorm-ha \
   bound_service_account_namespaces=stackstorm \
   policies=stackstorm \
   ttl=24h
