@@ -6,8 +6,11 @@ metadata:
   namespace: stackstorm
 rules:
 - apiGroups: ["apps"]
-  resources: ["deployments"]
-  verbs: ["get", "patch"]
+  resources: ["deployments", "replicasets"]
+  verbs: ["get", "list", "watch", "patch"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "watch"]
 
 ---
 
