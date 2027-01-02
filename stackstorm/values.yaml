@@ -340,7 +340,7 @@ ingress:
 # Many st2web instances, placed behind a load balancer that serve web app and proxify requests to st2auth, st2api, st2stream.
 st2web:
   # Minimum 2 replicas are recommended to run st2web in HA mode
-  replicas: 2
+  replicas: 1
   # Tested resource consumption based on multiple requests to st2web within nginx
   # Please adjust based on your conscious choice
   resources:
@@ -401,7 +401,7 @@ st2web:
 # https://docs.stackstorm.com/reference/ha.html#st2auth
 # Multiple st2auth processes can be behind a load balancer in an active-active configuration.
 st2auth:
-  replicas: 2
+  replicas: 1
   resources:
     requests:
       memory: "85Mi"
@@ -444,7 +444,7 @@ st2auth:
 # https://docs.stackstorm.com/reference/ha.html#st2api
 # Multiple st2api process can be behind a load balancer in an active-active configuration.
 st2api:
-  replicas: 2
+  replicas: 1
   resources:
     requests:
       memory: "150Mi"
@@ -690,7 +690,7 @@ st2actionrunner:
   # k8 pod timeout.  set this to a few seconds longer than st2 config actionrunner.exit_still_active_check and set
   # actionrunner.graceful_shutdown = True
   terminationGracePeriodSeconds: 300
-  replicas: 2
+  replicas: 1
   resources:
     requests:
       memory: "200Mi"
@@ -1163,7 +1163,7 @@ rabbitmq:
   # rabbitmqMemoryHighWatermark = 0.4 * resources.limits.memory
   resources: {}
   # number of replicas in the rabbit cluster
-  replicaCount: 3
+  replicaCount: 2
   # As RabbitMQ enabled prometheus operator monitoring by default, disable it for non-prometheus users
   metrics:
     enabled: false
@@ -1184,7 +1184,7 @@ redis:
   # By default the cluster is enabled for the subchart.
   # We just need replica count here to ensure it is HA
   cluster:
-    slaveCount: 3
+    slaveCount: 1
   # Sentinel settings. Sentinel is enabled for better resiliency.
   # This is highly recommended as per tooz library documentation.
   # Hence, the chart requires the setting.
