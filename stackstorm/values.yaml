@@ -696,14 +696,13 @@ st2actionrunner:
       memory: "200Mi"
       cpu: "75m"
   # Override default image settings
-  image: {}
-    # Uncomment the following block to use your own at2actionrunner docker image
-    #repository: your-remote-docker-registry.io
-    #name: st2actionrunner
-    ## Note that Helm templating is supported in this block!
-    #tag: "{{ .Values.image.tag }}"
-    #pullPolicy: Always
-    # Optional name of the imagePullSecret if your custom action runner image is hosted by a private Docker registry behind the auth
+  # Custom image (see stackstorm/image/Dockerfile): st2actionrunner:3.8.1 + git/jq/curl/kubectl.
+  # Docker Hub: bababa2547/st2actionrunner:3.8.1
+  image:
+    repository: "bababa2547"
+    name: "st2actionrunner"
+    tag: "3.8.1"
+    pullPolicy: IfNotPresent
     #pullSecret: st2actionrunner-auth
   annotations: {}
   # Additional advanced settings to control pod/deployment placement
@@ -719,7 +718,8 @@ st2actionrunner:
   #  - hostnames:
   #      - bar
   #   ip: 8.8.8.8
-  # StackStorm auth for postStartScript (st2 login). Values come from Vault-synced Secret.
+  # ST2 endpoint env (kept for runtime actions/scripts that may reference them).
+  # Auth credentials come from the Vault-synced Secret via envFromSecrets.
   env:
     ST2_API_URL: "http://stackstorm-st2api.stackstorm.svc.cluster.local:9101"
     ST2_AUTH_URL: "http://stackstorm-st2auth.stackstorm.svc.cluster.local:9100"
@@ -743,11 +743,9 @@ st2actionrunner:
     #!/bin/bash
     set -euo pipefail
 
-    apt-get update && apt-get install -y --no-install-recommends git jq curl ca-certificates
-
-    curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-    chmod +x /usr/local/bin/kubectl
-
+    # Tools (git/jq/curl/kubectl) are baked into the custom actionrunner image.
+    # Keep postStart minimal so pod startup is fast: only ensure my-workflows pack files exist locally.
+    # ST2 login + pack registration are handled by jobs.extra_hooks (post-install/post-upgrade).
     PACKS_DIR="/opt/stackstorm/packs/my-workflows"
     mkdir -p /opt/stackstorm/packs
 
@@ -758,32 +756,6 @@ st2actionrunner:
       echo "Cloning workflows from Repository..."
       git clone https://gitlab.newvia.net/bababa_grp/stackstorm_workflow.git "$PACKS_DIR"
     fi
-
-    # Wait for ST2 API/Auth to become reachable, then login and register pack content.
-    # Credentials are provided via env/envFromSecrets (Vault-synced Secret).
-    ST2_USERNAME="${ST2_USERNAME:-${ST2_AUTH_USERNAME:-${username:-st2admin}}}"
-    ST2_PASSWORD="${ST2_PASSWORD:-${ST2_AUTH_PASSWORD:-${password:-}}}"
-    export ST2_AUTH_URL="${ST2_AUTH_URL:-http://stackstorm-st2auth.stackstorm.svc.cluster.local:9100}"
-    export ST2_API_URL="${ST2_API_URL:-http://stackstorm-st2api.stackstorm.svc.cluster.local:9101}"
-
-    if [ -z "$ST2_PASSWORD" ]; then
-      echo "ERROR: ST2 password is not set (expected ST2_AUTH_PASSWORD/password in stackstorm-auth secret)." >&2
-      exit 1
-    fi
-
-    echo "Waiting for ST2 API..."
-    for i in $(seq 1 60); do
-      if curl -fsS "${ST2_API_URL%/}/" >/dev/null 2>&1; then
-        break
-      fi
-      sleep 5
-    done
-
-    echo "Logging in to StackStorm..."
-    st2 login "$ST2_USERNAME" --password "$ST2_PASSWORD" -w
-
-    echo "Registering StackStorm content..."
-    st2ctl reload --register-all
 
   # mount extra volumes on the st2actionrunner pods (primarily useful for k8s-provisioned secrets)
   ## Note that Helm templating is supported in 'mount' and 'volume'
@@ -1013,10 +985,15 @@ jobs:
     password = ${ST2_AUTH_PASSWORD}
   annotations: {}
   # Override default image settings (for now, only tag can be overridden)
-  # The Jobs use the st2actionrunner image
-  image: {}
-    ## Note that Helm templating is supported in this block!
-    #tag: "{{ .Values.image.tag }}"
+  # The Jobs use the st2actionrunner image. Keep this aligned with st2actionrunner.image
+  # because extra_hooks below rely on git/curl/st2 being present.
+  # Docker Hub: bababa2547/st2actionrunner:3.8.1 (see stackstorm/image/Dockerfile)
+  image:
+    repository: "bababa2547"
+    name: "st2actionrunner"
+    tag: "3.8.1"
+    pullPolicy: IfNotPresent
+    #pullSecret: st2actionrunner-auth
   # If defined, this preRegisterContentCommand runs in an initContainer on the st2-register-content Job.
   # The initContainer also uses the st2actionrunner image but runs this command instead of its entrypoint.
   preRegisterContentCommand: []
@@ -1032,10 +1009,13 @@ jobs:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  env: {}
+  env:
+    ST2_API_URL: "http://stackstorm-st2api.stackstorm.svc.cluster.local:9101"
+    ST2_AUTH_URL: "http://stackstorm-st2auth.stackstorm.svc.cluster.local:9100"
   # HTTP_PROXY: http://proxy:1234
   ## These named secrets (managed outside this chart) will be added to envFrom.
-  envFromSecrets: []
+  envFromSecrets:
+    - stackstorm-auth
   # mount extra volumes on the jobs pods (primarily useful for k8s-provisioned secrets)
   ## Note that Helm templating is supported in 'mount' and 'volume'
   extra_volumes: []
@@ -1052,30 +1032,57 @@ jobs:
   # These hook jobs will use the same settings (eg image, annotations, pod placement) as the other jobs.
   # They will have st2 cli configured, st2.conf files, and packs volumes mounted.
   # See available hooks list: https://helm.sh/docs/topics/charts_hooks/#the-available-hooks
-  extra_hooks: []
-    # Each item in extra_hooks must define a 'name' and the "helm.sh/hook" value in 'hook'.
-    # Note that Helm templating is supported in the 'command' block!
-    #
-    # - name: init-workflow  # required name
-    #   hook: post-install   # required "helm.sh/hook"
-    #   hook_weight: 10      # optional hook_weight (defaults to 10)
-    #   resources: {}        # optional definition of resources to request
-    #   podSecurityContext: {} # optional definition of pod securityContext override
-    #   securityContext: {}  # optional definition of container securityContext override
-    #   command:             # required command to run
-    #     - st2
-    #     - run
-    #     - --tail
-    #     - custom_pack.init_stackstorm
-    #
-    # - name: upgrade-warning
-    #   hook: pre-upgrade, pre-rollback
-    #   hook_weight: -5
-    #   command:
-    #     - st2
-    #     - run
-    #     - --tail
-    #     - custom_pack.warn_about_upgrade
+  extra_hooks:
+    # Register only the my-workflows pack on install/upgrade (not on every pod restart).
+    # This avoids the slow per-pod postStart login + --register-all that delayed rollouts.
+    - name: register-my-workflows
+      hook: post-install,post-upgrade
+      hook_weight: 10
+      command:
+        - /bin/bash
+        - -ec
+        - |
+          # This hook job runs on its own filesystem; packs volume is emptyDir in this setup,
+          # so ensure the pack content exists here before registering.
+          PACKS_DIR="/opt/stackstorm/packs/my-workflows"
+          mkdir -p /opt/stackstorm/packs
+          if [ -d "$PACKS_DIR/.git" ]; then
+            echo "Pulling latest workflows..."
+            git -C "$PACKS_DIR" pull --ff-only || (cd "$PACKS_DIR" && git pull)
+          else
+            echo "Cloning workflows from Repository..."
+            git clone https://gitlab.newvia.net/bababa_grp/stackstorm_workflow.git "$PACKS_DIR"
+          fi
+
+          ST2_USERNAME="${ST2_USERNAME:-${ST2_AUTH_USERNAME:-${username:-st2admin}}}"
+          ST2_PASSWORD="${ST2_PASSWORD:-${ST2_AUTH_PASSWORD:-${password:-}}}"
+          export ST2_AUTH_URL="${ST2_AUTH_URL:-http://stackstorm-st2auth.stackstorm.svc.cluster.local:9100}"
+          export ST2_API_URL="${ST2_API_URL:-http://stackstorm-st2api.stackstorm.svc.cluster.local:9101}"
+
+          if [ -z "$ST2_PASSWORD" ]; then
+            echo "ERROR: ST2 password is not set (expected ST2_AUTH_PASSWORD/password in stackstorm-auth secret)." >&2
+            exit 1
+          fi
+
+          echo "Waiting for ST2 API..."
+          for i in $(seq 1 30); do
+            if curl -fsS "${ST2_API_URL%/}/" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 5
+          done
+
+          echo "Logging in to StackStorm..."
+          st2 --config /root/.st2/config login "$ST2_USERNAME" --password "$ST2_PASSWORD" -w
+
+          echo "Registering my-workflows pack..."
+          # Register only my-workflows (confirmed: st2-register-content supports --register-pack).
+          st2-register-content \
+            --config-file /etc/st2/st2.conf \
+            --config-file /etc/st2/st2.docker.conf \
+            --config-file /etc/st2/st2.user.conf \
+            --register-all \
+            --register-pack=my-workflows
 
 ##
 ## MongoDB HA configuration (3rd party chart dependency)

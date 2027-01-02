@@ -41,7 +41,8 @@ vault write auth/kubernetes/role/stackstorm \
 - `kubernetes_manifest/stackstorm/secret.yaml`（VaultConnection/VaultAuth/VaultStaticSecret）を適用
 - VSO が Vault の `username` / `password` を読み、`Secret/stackstorm-auth` に `ST2_AUTH_USERNAME` / `ST2_AUTH_PASSWORD` として同期
 - Helm values (`values.yaml`) は `st2.existingAuthSecret: stackstorm-auth` を参照
-- `st2actionrunner.postStartScript` が起動時に `st2 login ... --password ...` → `st2ctl reload --register-all` を実行
+- `st2actionrunner.postStartScript` は起動時に `my-workflows` pack の配置（clone/pull）のみを行う（高速化のため）
+- Helm hook Job（`jobs.extra_hooks: register-my-workflows`, post-install/post-upgrade）が `st2 login` → `st2-register-content ... --register-all --register-pack=my-workflows` を実行して登録する
 
 ※ `secret.yaml` の Vault アドレスはクラスタの正しい値に合わせて確認してください（この環境では `https://vault-active.vault.svc.cluster.local:8200` を設定済み）。
 ※ 以前の壊れた Secret が残る場合は、再適用後に `kubectl -n stackstorm delete secret stackstorm-auth` で削除すると VSO が再同期します。
