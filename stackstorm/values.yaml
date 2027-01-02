@@ -1077,12 +1077,13 @@ jobs:
 
           echo "Registering my-workflows pack..."
           # Register only my-workflows (confirmed: st2-register-content supports --register-pack).
+          # --register-pack expects a pack directory/path.
           st2-register-content \
             --config-file /etc/st2/st2.conf \
             --config-file /etc/st2/st2.docker.conf \
             --config-file /etc/st2/st2.user.conf \
             --register-all \
-            --register-pack=my-workflows
+            --register-pack="${PACKS_DIR}"
 
 ##
 ## MongoDB HA configuration (3rd party chart dependency)
